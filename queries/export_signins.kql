@@ -1,4 +1,9 @@
-// Export last 24h of sign-ins for ip-triage-agent (Microsoft Sentinel / Entra ID)
+// Export last 7 days of sign-ins for ip-triage-agent (Microsoft Sentinel / Entra ID).
+// 7 days gives the account hunt a baseline of normal devices, countries and networks.
 SigninLogs
-| where TimeGenerated > ago(1d)
-| project TimeGenerated, UserPrincipalName, IPAddress, ResultType, Location, AutonomousSystemNumber
+| where TimeGenerated > ago(7d)
+| extend DeviceId = tostring(DeviceDetail.deviceId),
+         Latitude = toreal(LocationDetails.geoCoordinates.latitude),
+         Longitude = toreal(LocationDetails.geoCoordinates.longitude)
+| project TimeGenerated, UserPrincipalName, IPAddress, ResultType, Location,
+          AutonomousSystemNumber, DeviceId, Latitude, Longitude
