@@ -18,6 +18,7 @@ from pathlib import Path
 from . import rules
 from .cache import Cache
 from .events import load_events
+from .hunt import hunt
 from .free_checks import build_profiles, load_hosting_asns, load_tor_exits
 from .pipeline import triage
 from .spur import SpurClient
@@ -69,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
 
     analyst = None
     if args.ai:
-        from .analyst import Analyst
+        from .analyst import Analyst, review_account
 
         analyst = Analyst()
 
@@ -83,6 +84,17 @@ def main(argv: list[str] | None = None) -> int:
     remaining = spur.remaining_today
     cache.close()
 
+    # Idea 2: join account behaviour with the IP verdicts.
+    findings = hunt(events, profiles, result.verdicts)
+    if analyst is not None:
+        by_ip = {v.ip: v for v in result.verdicts}
+        for f in findings:
+            if f.severity in ("medium", "high"):
+                try:
+                    review_account(analyst, f, by_ip)
+                except Exception as exc:
+                    result.errors.append(f"{f.user}: AI account review failed: {exc}")
+
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.json").write_text(
@@ -91,6 +103,11 @@ def main(argv: list[str] | None = None) -> int:
     (out / "block_signins.kql").write_text(rules.kql(result.verdicts), encoding="utf-8")
     (out / "block_signins.leql").write_text(rules.leql(result.verdicts), encoding="utf-8")
     (out / "blocklist.txt").write_text(rules.blocklist(result.verdicts), encoding="utf-8")
+    (out / "account_findings.json").write_text(
+        json.dumps([f.to_dict() for f in findings], indent=2), encoding="utf-8"
+    )
+    (out / "account_hunt.kql").write_text(rules.account_hunt_kql(findings), encoding="utf-8")
+    (out / "account_hunt.leql").write_text(rules.account_hunt_leql(findings), encoding="utf-8")
 
     mode = "LIVE" if args.live else "OFFLINE (sample data)"
     print(f"Mode: {mode} | IPs: {len(profiles)} | Spur lookups spent: {result.spur_spent} "
@@ -99,9 +116,14 @@ def main(argv: list[str] | None = None) -> int:
     for v in result.verdicts:
         why = "; ".join(v.reasons[:3])
         print(f"{v.ip:<40} {v.verdict:<18} {v.action:<12} {why}")
+    if findings:
+        print(f"\n{'ACCOUNT':<28} {'SEVERITY':<9} {'SCORE':<6} TOP INDICATORS")
+        for f in findings:
+            print(f"{f.user:<28} {f.severity:<9} {f.score:<6} {'; '.join(f.indicators[:3])}")
     if result.skipped_for_budget:
         print(f"\nOut of budget, not looked up: {', '.join(result.skipped_for_budget)}")
     for err in result.errors:
         print(f"error: {err}", file=sys.stderr)
-    print(f"\nWrote {out}/report.json, block_signins.kql, block_signins.leql, blocklist.txt")
+    print(f"\nWrote {out}/report.json, block_signins.kql, block_signins.leql, blocklist.txt,")
+    print("  account_findings.json, account_hunt.kql, account_hunt.leql")
     return 0

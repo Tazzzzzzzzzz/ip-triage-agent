@@ -21,6 +21,8 @@ ALIASES = {
     "country": ["country", "location", "countryorregion", "geoip_country"],
     "asn": ["asn", "autonomoussystemnumber", "as_number"],
     "device": ["device", "deviceid", "user_agent", "useragent", "client_app"],
+    "lat": ["lat", "latitude", "geoip_latitude"],
+    "lon": ["lon", "lng", "longitude", "geoip_longitude"],
 }
 
 # Values that mean the sign-in succeeded. Entra uses ResultType "0".
@@ -36,6 +38,8 @@ class SignInEvent:
     country: str = ""
     asn: int | None = None
     device: str = ""
+    lat: float | None = None
+    lon: float | None = None
     raw: dict = field(default_factory=dict, repr=False)
 
 
@@ -46,6 +50,13 @@ def _pick(row: dict, key: str) -> str:
         if value not in (None, ""):
             return str(value).strip()
     return ""
+
+
+def _float(text: str) -> float | None:
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def _to_event(row: dict) -> SignInEvent | None:
@@ -61,6 +72,8 @@ def _to_event(row: dict) -> SignInEvent | None:
         country=_pick(row, "country").upper(),
         asn=int(asn_text) if asn_text.isdigit() else None,
         device=_pick(row, "device"),
+        lat=_float(_pick(row, "lat")),
+        lon=_float(_pick(row, "lon")),
         raw=row,
     )
 

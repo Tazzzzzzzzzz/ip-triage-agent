@@ -146,7 +146,7 @@ def _score(p: IpProfile, privileged: set[str], expected_countries: set[str]) -> 
     if p.successes and p.failures >= 3:
         add(20, "success after repeated failures")
     hit_priv = p.users & privileged
-    if hit_priv:
+    if hit_priv and p.failures:
         add(30, f"privileged account targeted: {', '.join(sorted(hit_priv))}")
     if expected_countries and p.countries - expected_countries:
         add(15, f"unexpected country: {', '.join(sorted(p.countries - expected_countries))}")
