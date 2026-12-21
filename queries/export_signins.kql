@@ -1,0 +1,4 @@
+// Export last 24h of sign-ins for ip-triage-agent (Microsoft Sentinel / Entra ID)
+SigninLogs
+| where TimeGenerated > ago(1d)
+| project TimeGenerated, UserPrincipalName, IPAddress, ResultType, Location, AutonomousSystemNumber

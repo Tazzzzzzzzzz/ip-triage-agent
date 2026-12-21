@@ -1,0 +1,2 @@
+# Rapid7 InsightIDR Log Search, Authentication logs. Export the raw results as CSV.
+where(source_ip)
