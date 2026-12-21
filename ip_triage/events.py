@@ -1,0 +1,80 @@
+"""Load sign-in events from a CSV or JSON export.
+
+The loader is deliberately forgiving about column names so the same tool works
+with an Entra ID SigninLogs export (KQL), a Rapid7 InsightIDR / LEQL export, or a
+hand-made CSV. Each row becomes a SignInEvent.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Column aliases, lower-cased. First match wins.
+ALIASES = {
+    "ip": ["ip", "ipaddress", "source_ip", "src_ip", "source_address", "client_ip"],
+    "user": ["user", "userprincipalname", "username", "account", "user_name"],
+    "timestamp": ["timestamp", "timegenerated", "time", "event_time", "createddatetime"],
+    "result": ["result", "resulttype", "outcome", "status", "authentication_result"],
+    "country": ["country", "location", "countryorregion", "geoip_country"],
+    "asn": ["asn", "autonomoussystemnumber", "as_number"],
+    "device": ["device", "deviceid", "user_agent", "useragent", "client_app"],
+}
+
+# Values that mean the sign-in succeeded. Entra uses ResultType "0".
+SUCCESS_VALUES = {"0", "success", "succeeded", "true", "allowed", "pass"}
+
+
+@dataclass
+class SignInEvent:
+    ip: str
+    user: str = ""
+    timestamp: str = ""
+    success: bool = False
+    country: str = ""
+    asn: int | None = None
+    device: str = ""
+    raw: dict = field(default_factory=dict, repr=False)
+
+
+def _pick(row: dict, key: str) -> str:
+    lowered = {k.lower().strip(): v for k, v in row.items() if k}
+    for alias in ALIASES[key]:
+        value = lowered.get(alias)
+        if value not in (None, ""):
+            return str(value).strip()
+    return ""
+
+
+def _to_event(row: dict) -> SignInEvent | None:
+    ip = _pick(row, "ip")
+    if not ip:
+        return None
+    asn_text = _pick(row, "asn").upper().removeprefix("AS")
+    return SignInEvent(
+        ip=ip,
+        user=_pick(row, "user").lower(),
+        timestamp=_pick(row, "timestamp"),
+        success=_pick(row, "result").lower() in SUCCESS_VALUES,
+        country=_pick(row, "country").upper(),
+        asn=int(asn_text) if asn_text.isdigit() else None,
+        device=_pick(row, "device"),
+        raw=row,
+    )
+
+
+def load_events(path: str | Path) -> list[SignInEvent]:
+    path = Path(path)
+    text = path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() in {".json", ".jsonl", ".ndjson"}:
+        stripped = text.strip()
+        if stripped.startswith("["):
+            rows = json.loads(stripped)
+        else:
+            rows = [json.loads(line) for line in stripped.splitlines() if line.strip()]
+    else:
+        rows = list(csv.DictReader(text.splitlines()))
+    events = [_to_event(r) for r in rows if isinstance(r, dict)]
+    return [e for e in events if e is not None]

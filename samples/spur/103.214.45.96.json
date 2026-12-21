@@ -1,0 +1,10 @@
+{
+  "ip": "103.214.45.96",
+  "as": {"number": 62240, "organization": "Clouvider Limited"},
+  "organization": "Clouvider Limited",
+  "infrastructure": "DATACENTER",
+  "client": {"behaviors": [], "count": 1, "proxies": ["MASKIFY_PROXY"], "types": []},
+  "location": {"city": "Manchester", "state": "England", "country": "GB"},
+  "risks": ["CALLBACK_PROXY", "TUNNEL"],
+  "tunnels": [{"anonymous": true, "operator": "NORD_VPN", "type": "VPN"}]
+}

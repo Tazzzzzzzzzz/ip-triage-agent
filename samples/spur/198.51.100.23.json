@@ -1,0 +1,9 @@
+{
+  "ip": "198.51.100.23",
+  "as": {"number": 64500, "organization": "Example Home Broadband"},
+  "infrastructure": "",
+  "client": {"behaviors": [], "count": 3, "proxies": ["EXAMPLE_RESI_PROXY"], "types": ["DESKTOP"]},
+  "location": {"city": "Leeds", "state": "England", "country": "GB"},
+  "risks": ["CALLBACK_PROXY"],
+  "tunnels": []
+}

@@ -1,0 +1,9 @@
+{
+  "ip": "203.0.113.10",
+  "as": {"number": 64502, "organization": "Example Cloud Ltd"},
+  "infrastructure": "DATACENTER",
+  "client": {"behaviors": [], "count": 1, "proxies": [], "types": []},
+  "location": {"city": "Amsterdam", "state": "North Holland", "country": "NL"},
+  "risks": ["TUNNEL"],
+  "tunnels": [{"anonymous": true, "operator": "PROTON_VPN", "type": "VPN"}]
+}

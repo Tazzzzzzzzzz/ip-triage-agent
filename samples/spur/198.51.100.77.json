@@ -1,0 +1,9 @@
+{
+  "ip": "198.51.100.77",
+  "as": {"number": 64501, "organization": "Example Mobile Carrier"},
+  "infrastructure": "MOBILE",
+  "client": {"behaviors": [], "count": 40, "proxies": [], "types": ["MOBILE"]},
+  "location": {"city": "London", "state": "England", "country": "GB"},
+  "risks": [],
+  "tunnels": []
+}

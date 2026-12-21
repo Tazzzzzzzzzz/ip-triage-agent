@@ -1,0 +1,2 @@
+# Only needed for --ai. Everything else is the Python standard library.
+anthropic>=2.23
