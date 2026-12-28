@@ -16,9 +16,10 @@ Each account gets a score, a severity and a recommended response.
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .events import SignInEvent
 from .free_checks import IpProfile
@@ -56,9 +57,13 @@ class AccountFinding:
 
 def _parse_time(text: str) -> datetime | None:
     try:
-        return datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+        # Entra exports seven fractional digits, which Python 3.10 rejects.
+        text = re.sub(r"(\.\d{6})\d+", r"\1", text.strip())
+        t = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except (ValueError, AttributeError):
         return None
+    # No offset means UTC. Mixing the two kinds would crash the sort.
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

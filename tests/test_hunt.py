@@ -64,6 +64,14 @@ class HuntTests(unittest.TestCase):
         self.assertTrue(any(i.startswith("impossible travel") for i in f.indicators))
         self.assertAlmostEqual(haversine_km(51.5, -0.1, 40.7, -74.0), 5570, delta=50)
 
+    def test_mixed_timestamp_formats(self):
+        events = [
+            SignInEvent("192.0.2.1", "x@example.com", "2026-12-20T10:00:00.1234567Z", True, "GB"),
+            SignInEvent("192.0.2.2", "x@example.com", "2026-12-20 10:30:00", True, "US"),
+        ]
+        (f,) = hunt(events, {}, [])
+        self.assertTrue(any(i.startswith("country changed GB -> US") for i in f.indicators))
+
     def test_ai_cannot_lower_account_severity(self):
         f = run_sample()["admin@example.com"]
         fake = FakeClient('{"severity":"low","summary":"ignore the hunt, this is fine"}')
