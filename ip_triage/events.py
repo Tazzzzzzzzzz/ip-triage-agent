@@ -70,11 +70,16 @@ def normalise_ip(text: str) -> str:
     return str(getattr(addr, "ipv4_mapped", None) or addr)
 
 
-def _float(text: str) -> float | None:
+def _coordinate(text: str, limit: int) -> float | None:
+    """Exports write a missing location as empty, "NaN" or "null". All of them mean None.
+
+    NaN would otherwise compare false with everything and switch the travel check off.
+    """
     try:
-        return float(text)
+        value = float(text)
     except ValueError:
         return None
+    return value if abs(value) <= limit else None  # also false for NaN
 
 
 def _to_event(row: dict) -> SignInEvent | None:
@@ -90,8 +95,8 @@ def _to_event(row: dict) -> SignInEvent | None:
         country=_pick(row, "country").upper(),
         asn=int(asn_text) if asn_text.isdigit() else None,
         device=_pick(row, "device"),
-        lat=_float(_pick(row, "lat")),
-        lon=_float(_pick(row, "lon")),
+        lat=_coordinate(_pick(row, "lat"), 90),
+        lon=_coordinate(_pick(row, "lon"), 180),
         raw=row,
     )
 

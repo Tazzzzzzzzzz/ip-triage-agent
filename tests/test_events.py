@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from ip_triage.events import _to_event, load_events
+from ip_triage.hunt import hunt
 
 
 class IpFormatTests(unittest.TestCase):
@@ -19,6 +20,20 @@ class IpFormatTests(unittest.TestCase):
         for raw, expected in cases.items():
             with self.subTest(raw=raw):
                 self.assertEqual(_to_event({"ip": raw}).ip, expected)
+
+
+class CoordinateTests(unittest.TestCase):
+    def test_unusable_coordinates_fall_back_to_the_country_check(self):
+        for bad in ("NaN", "inf", "999"):
+            rows = [
+                {"ip": "192.0.2.1", "user": "a@example.com", "time": "2026-12-20T10:00:00Z", "result": "0",
+                 "country": "GB", "lat": "51.5", "lon": "-0.1"},
+                {"ip": "192.0.2.2", "user": "a@example.com", "time": "2026-12-20T10:20:00Z", "result": "0",
+                 "country": "US", "lat": bad, "lon": bad},
+            ]
+            with self.subTest(bad=bad):
+                (finding,) = hunt([_to_event(r) for r in rows], {}, [])
+                self.assertIn("country changed GB -> US within 20 min", finding.indicators)
 
 
 class RowSplittingTests(unittest.TestCase):
