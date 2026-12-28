@@ -8,6 +8,7 @@ hand-made CSV. Each row becomes a SignInEvent.
 from __future__ import annotations
 
 import csv
+import io
 import ipaddress
 import json
 import re
@@ -96,6 +97,8 @@ def _to_event(row: dict) -> SignInEvent | None:
 
 
 def load_events(path: str | Path) -> list[SignInEvent]:
+    # Only real newlines end a row. str.splitlines() also splits on characters such as
+    # U+2028, which would let a crafted user agent forge extra sign-in rows.
     path = Path(path)
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() in {".json", ".jsonl", ".ndjson"}:
@@ -103,8 +106,8 @@ def load_events(path: str | Path) -> list[SignInEvent]:
         if stripped.startswith("["):
             rows = json.loads(stripped)
         else:
-            rows = [json.loads(line) for line in stripped.splitlines() if line.strip()]
+            rows = [json.loads(line) for line in stripped.split("\n") if line.strip()]
     else:
-        rows = list(csv.DictReader(text.splitlines()))
+        rows = list(csv.DictReader(io.StringIO(text, newline="")))
     events = [_to_event(r) for r in rows if isinstance(r, dict)]
     return [e for e in events if e is not None]

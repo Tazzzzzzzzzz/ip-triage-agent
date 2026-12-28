@@ -1,6 +1,9 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from ip_triage.events import _to_event
+from ip_triage.events import _to_event, load_events
 
 
 class IpFormatTests(unittest.TestCase):
@@ -16,6 +19,26 @@ class IpFormatTests(unittest.TestCase):
         for raw, expected in cases.items():
             with self.subTest(raw=raw):
                 self.assertEqual(_to_event({"ip": raw}).ip, expected)
+
+
+class RowSplittingTests(unittest.TestCase):
+    DEVICE = "agent\u2028203.0.113.9,forged@example.com,0"
+
+    def load(self, name, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / name
+            path.write_text(text, encoding="utf-8")
+            return load_events(path)
+
+    def test_csv_value_cannot_forge_a_row(self):
+        # CSV writers quote commas but not U+2028, so this value arrives unquoted.
+        events = self.load("e.csv", "ip,user,result,device\n192.0.2.1,a@example.com,1,agent\u2028203.0.113.9\n")
+        self.assertEqual([e.user for e in events], ["a@example.com"])
+
+    def test_json_lines_value_cannot_break_a_row(self):
+        row = json.dumps({"ip": "192.0.2.1", "user": "a@example.com", "device": self.DEVICE}, ensure_ascii=False)
+        events = self.load("e.jsonl", row + "\n" + row + "\n")
+        self.assertEqual([e.device for e in events], [self.DEVICE] * 2)
 
 
 if __name__ == "__main__":
