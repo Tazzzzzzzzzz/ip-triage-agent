@@ -107,8 +107,10 @@ def decide(
 
     # 3. VPN
     if "VPN" in tunnel_types or vpn_ops:
-        if vpn_ops and all(op in allowed_vpn_operators for op in vpn_ops):
-            return Verdict(ip, "VPN", "ALLOW", reasons + ["approved corporate VPN"], vpn_ops, proxies, True)
+        if vpn_ops and all(op.upper() in allowed_vpn_operators for op in vpn_ops):
+            # An approved VPN explains the IP, not an attack coming through it.
+            action = "STEP_UP_MFA" if signals else "ALLOW"
+            return Verdict(ip, "VPN", action, reasons + ["approved corporate VPN"] + signals, vpn_ops, proxies, True)
         reasons.append(f"commercial VPN: {', '.join(vpn_ops) or 'unknown operator'}")
         action = "BLOCK" if signals else "STEP_UP_MFA"
         return Verdict(ip, "VPN", action, reasons + signals, vpn_ops, proxies, True)

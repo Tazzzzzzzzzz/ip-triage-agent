@@ -5,7 +5,7 @@ from pathlib import Path
 from ip_triage.analyst import Analyst
 from ip_triage.cache import Cache
 from ip_triage.events import load_events
-from ip_triage.free_checks import build_profiles, load_hosting_asns, load_tor_exits
+from ip_triage.free_checks import IpProfile, build_profiles, load_hosting_asns, load_tor_exits
 from ip_triage.pipeline import triage
 from ip_triage.policy import decide
 from ip_triage.spur import SpurClient
@@ -59,6 +59,19 @@ class TriageTests(unittest.TestCase):
         p = sample_profiles()["203.0.113.10"]
         spur = {"tunnels": [{"type": "VPN", "operator": "PROTON_VPN"}]}
         self.assertEqual(decide(p, spur, {"PROTON_VPN"}).action, "ALLOW")
+
+
+class ApprovedVpnTests(unittest.TestCase):
+    SPUR = {"tunnels": [{"type": "VPN", "operator": "Proton_VPN"}]}
+
+    def test_attack_through_approved_vpn_is_not_allowed(self):
+        profile = IpProfile(ip="203.0.113.10", users={f"u{i}@example.com" for i in range(6)}, failures=12)
+        verdict = decide(profile, self.SPUR, {"PROTON_VPN"})
+        self.assertEqual(verdict.action, "STEP_UP_MFA")
+        self.assertIn("password spray pattern", verdict.reasons)
+
+    def test_operator_case_does_not_matter(self):
+        self.assertEqual(decide(IpProfile(ip="203.0.113.10"), self.SPUR, {"PROTON_VPN"}).action, "ALLOW")
 
 
 class FakeClient:
