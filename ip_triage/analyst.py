@@ -49,6 +49,12 @@ OUTPUT_SCHEMA = {
 }
 
 
+def _untrusted_json(payload: dict) -> str:
+    """JSON with angle brackets escaped, so a log value can't close the data tag early."""
+    text = json.dumps(payload, indent=2, default=str)
+    return text.replace("<", "\\u003c").replace(">", "\\u003e")
+
+
 class Analyst:
     def __init__(self, client=None, model: str = MODEL):
         if client is None:
@@ -71,7 +77,7 @@ class Analyst:
         }
         return (
             "Triage this IP.\n<ip_data>\n"
-            + json.dumps(payload, indent=2, default=str)
+            + _untrusted_json(payload)
             + "\n</ip_data>"
         )
 
@@ -151,7 +157,7 @@ def review_account(analyst: Analyst, finding: AccountFinding, ip_verdicts: dict)
         messages=[{
             "role": "user",
             "content": "Review this account.\n<account_data>\n"
-            + json.dumps(payload, indent=2, default=str)
+            + _untrusted_json(payload)
             + "\n</account_data>",
         }],
     )
