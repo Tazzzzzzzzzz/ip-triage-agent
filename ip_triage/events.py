@@ -8,7 +8,9 @@ hand-made CSV. Each row becomes a SignInEvent.
 from __future__ import annotations
 
 import csv
+import ipaddress
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,6 +54,21 @@ def _pick(row: dict, key: str) -> str:
     return ""
 
 
+def normalise_ip(text: str) -> str:
+    """Return one canonical form per address, so every lookup by IP agrees.
+
+    Handles ports ("192.0.2.1:443", "[2001:db8::1]:443"), IPv4-mapped IPv6
+    ("::ffff:192.0.2.1") and mixed-case IPv6. Anything else is returned unchanged.
+    """
+    host = re.sub(r"^\[(.+)\](:\d+)?$", r"\1", text)
+    host = re.sub(r"^(\d+\.\d+\.\d+\.\d+):\d+$", r"\1", host)
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return text
+    return str(getattr(addr, "ipv4_mapped", None) or addr)
+
+
 def _float(text: str) -> float | None:
     try:
         return float(text)
@@ -65,7 +82,7 @@ def _to_event(row: dict) -> SignInEvent | None:
         return None
     asn_text = _pick(row, "asn").upper().removeprefix("AS")
     return SignInEvent(
-        ip=ip,
+        ip=normalise_ip(ip),
         user=_pick(row, "user").lower(),
         timestamp=_pick(row, "timestamp"),
         success=_pick(row, "result").lower() in SUCCESS_VALUES,
