@@ -6,11 +6,18 @@ before they go into a firewall, Conditional Access policy or SIEM.
 
 from __future__ import annotations
 
+import json
+
 from .policy import Verdict
 
 
-def _quoted(ips: list[str]) -> str:
-    return ", ".join(f'"{ip}"' for ip in ips)
+def _quoted(values: list[str]) -> str:
+    """Quote values as query string literals.
+
+    Usernames come from logs, so an attacker can put quotes in them. JSON escaping
+    keeps a value inside its string instead of letting it add its own query.
+    """
+    return ", ".join(json.dumps(v) for v in values)
 
 
 def kql(verdicts: list[Verdict]) -> str:
